@@ -48,9 +48,9 @@ public class TunerConstants {
     //   Expo_kA: HIGHER = gentler/slower acceleration (quieter), LOWER = snappier. Try 0.15 - 0.5
     //   CruiseVelocity: caps how fast a module can swing (mechanism rotations/sec)
     public static final MotionMagicConfigs kSteerMotionMagic = new MotionMagicConfigs()
-        .withMotionMagicCruiseVelocity(3.0)
+        .withMotionMagicCruiseVelocity(0) // 0 = no swing speed cap (snappier)
         .withMotionMagicExpo_kV(2.05)
-        .withMotionMagicExpo_kA(0.5);
+        .withMotionMagicExpo_kA(0.15); // was 0.5; lower = snappier
 
     // The closed-loop output type to use for the steer motors;
     // This affects the PID/FF gains for the steer motors
