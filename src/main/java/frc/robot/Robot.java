@@ -21,13 +21,15 @@ public class Robot extends TimedRobot {
         .withJoystickReplay();
 
     public Robot() {
+        // Less background dashboard work so the 20 ms loop keeps up
+        edu.wpi.first.wpilibj.livewindow.LiveWindow.disableAllTelemetry();
         m_robotContainer = new RobotContainer();
     }
 
     @Override
     public void robotPeriodic() {
         m_timeAndJoystickReplay.update();
-        CommandScheduler.getInstance().run(); 
+        CommandScheduler.getInstance().run();
     }
 
     @Override

@@ -30,14 +30,20 @@ import frc.robot.subsystems.CommandSwerveDrivetrain;
 import frc.robot.subsystems.pivotSubsystem;
 
 public class RobotContainer {
-    private double MaxSpeed = 0.15 * TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
-    private double MaxAngularRate = RotationsPerSecond.of(0.4).in(RadiansPerSecond); // 3/4 of a rotation per second max angular velocity 0.75
+    private double MaxSpeed = 0.30 * TunerConstants.kSpeedAt12Volts.in(MetersPerSecond); // kSpeedAt12Volts desired top speed
+    private double MaxAngularRate = RotationsPerSecond.of(0.6).in(RadiansPerSecond); // 3/4 of a rotation per second max angular velocity 0.75
 
     /* Setting up bindings for necessary control of the swerve drive platform */
     private final SwerveRequest.FieldCentric drive = new SwerveRequest.FieldCentric()
             .withDeadband(MaxSpeed * 0.1).withRotationalDeadband(MaxAngularRate * 0.1) // Add a 10% deadband
             .withDriveRequestType(DriveRequestType.OpenLoopVoltage) // Use open-loop control for drive motors
             .withSteerRequestType(SteerRequestType.MotionMagicExpo); // Profiled steer control (smooth, quieter)
+    /* Robot-oriented driving: stick forward = the way the robot is facing. Toggle with right bumper. */
+    private final SwerveRequest.RobotCentric driveRobotOriented = new SwerveRequest.RobotCentric()
+            .withDeadband(MaxSpeed * 0.1).withRotationalDeadband(MaxAngularRate * 0.1)
+            .withDriveRequestType(DriveRequestType.OpenLoopVoltage)
+            .withSteerRequestType(SteerRequestType.MotionMagicExpo);
+    private boolean robotOriented = false;
     private final SwerveRequest.SwerveDriveBrake brake = new SwerveRequest.SwerveDriveBrake();
     private final SwerveRequest.PointWheelsAt point = new SwerveRequest.PointWheelsAt()
             .withSteerRequestType(SteerRequestType.MotionMagicExpo);
@@ -75,15 +81,29 @@ public class RobotContainer {
         }
     }
 
+    /**
+     * Right stick left/right. Linux driver stations (OpenDS) number the Xbox axes differently
+     * than Windows: there, right X is raw axis 3 instead of 4 (4 is right stick up/down).
+     */
+    private double rightX() {
+        if (edu.wpi.first.wpilibj.DriverStation.getJoystickName(0).contains("Generic X-Box pad")) {
+            return joystick.getHID().getRawAxis(3);
+        }
+        return joystick.getRightX();
+    }
+
     private void configureBindings() {
         // Note that X is defined as forward according to WPILib convention,
         // and Y is defined as to the left according to WPILib convention.
         drivetrain.setDefaultCommand(
             // Drivetrain will execute this command periodically
-            drivetrain.applyRequest(() ->
-                drive.withVelocityX(joystick.getLeftY() * MaxSpeed) // Drive forward with negative Y (forward)
+            drivetrain.applyRequest(() -> robotOriented
+                ? driveRobotOriented.withVelocityX(joystick.getLeftY() * MaxSpeed)
+                    .withVelocityY(joystick.getLeftX() * MaxSpeed)
+                    .withRotationalRate(-rightX() * MaxAngularRate)
+                : drive.withVelocityX(joystick.getLeftY() * MaxSpeed) // Drive forward with negative Y (forward)
                     .withVelocityY(joystick.getLeftX() * MaxSpeed) // Drive left with negative X (left)
-                    .withRotationalRate(-joystick.getRightX() * MaxAngularRate) // Drive counterclockwise with negative X (left)
+                    .withRotationalRate(-rightX() * MaxAngularRate) // Drive counterclockwise with negative X (left)
             )
         );
 
@@ -109,11 +129,22 @@ public class RobotContainer {
         // Reset the field-centric heading on left bumper press.
         joystick.leftBumper().onTrue(drivetrain.runOnce(drivetrain::seedFieldCentric));
 
-        new JoystickButton(controller, XboxController.Button.kY.value).onTrue(new InstantCommand(() -> pivot.setAngle(0)));
-        new JoystickButton(controller, XboxController.Button.kX.value).onTrue(new InstantCommand(() -> pivot.setAngle(360)));
+        // Toggle robot-oriented / field-oriented driving on right bumper press.
+        SmartDashboard.putBoolean("Robot Oriented", robotOriented);
+        joystick.rightBumper().onTrue(Commands.runOnce(() -> {
+            robotOriented = !robotOriented;
+            SmartDashboard.putBoolean("Robot Oriented", robotOriented);
+        }));
+
+        // Pivot: Y = bottom (0 deg), X = top (140 deg), Start = up 10 deg, Back = down 10 deg.
+        new JoystickButton(controller, XboxController.Button.kY.value).onTrue(new InstantCommand(() -> pivot.setAngle(pivotSubsystem.kMinDegrees)));
+        new JoystickButton(controller, XboxController.Button.kX.value).onTrue(new InstantCommand(() -> pivot.setAngle(pivotSubsystem.kMaxDegrees)));
+        new JoystickButton(controller, XboxController.Button.kStart.value).onTrue(new InstantCommand(() -> pivot.nudge(10)));
+        new JoystickButton(controller, XboxController.Button.kBack.value).onTrue(new InstantCommand(() -> pivot.nudge(-10)));
 
 
-        drivetrain.registerTelemetry(logger::telemeterize);
+        // Telemetry off: too heavy for our roboRIO 1, caused growing teleop lag
+        // drivetrain.registerTelemetry(logger::telemeterize);
     }
 
     public Command getAutonomousCommand() {
