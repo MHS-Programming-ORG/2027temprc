@@ -1,5 +1,7 @@
 package frc.robot;
 
+import java.io.File;
+
 import com.ctre.phoenix6.SignalLogger;
 import com.ctre.phoenix6.swerve.SwerveDrivetrain.SwerveDriveState;
 
@@ -14,6 +16,7 @@ import edu.wpi.first.networktables.NetworkTableInstance;
 import edu.wpi.first.networktables.StringPublisher;
 import edu.wpi.first.networktables.StructArrayPublisher;
 import edu.wpi.first.networktables.StructPublisher;
+import edu.wpi.first.wpilibj.RobotBase;
 import edu.wpi.first.wpilibj.smartdashboard.Mechanism2d;
 import edu.wpi.first.wpilibj.smartdashboard.MechanismLigament2d;
 import edu.wpi.first.wpilibj.smartdashboard.SmartDashboard;
@@ -30,7 +33,17 @@ public class Telemetry {
      */
     public Telemetry(double maxSpeed) {
         MaxSpeed = maxSpeed;
-        SignalLogger.start();
+
+        /*
+         * Only save CTRE (.hoot) logs when a USB drive is plugged into the roboRIO.
+         * Logging to the roboRIO's own storage filled it up and broke deploys.
+         */
+        if (RobotBase.isReal() && new File("/u").isDirectory()) {
+            SignalLogger.setPath("/u/logs");
+            SignalLogger.start();
+        } else {
+            SignalLogger.enableAutoLogging(false);
+        }
 
         /* Set up the module state Mechanism2d telemetry */
         for (int i = 0; i < 4; ++i) {
